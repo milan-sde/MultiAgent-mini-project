@@ -57,3 +57,28 @@ def hotel_agent(state:TravelState):
         ],
         'llm_calls':state.get('llm_calls',0) + 1
     }
+
+
+def itinerary_agent(state: TravelState):
+    prompt = f'''
+    Create a travel itinerary.
+    User query:
+    {state['user_query']}
+    
+    Flight Results:
+    {state['flight_results']}
+
+    Hotel Results:
+    {state['hotel_results']}
+    '''
+
+    response = llm.invoke([
+        SystemMessage(content='You are a expert travel planner.'),
+        HumanMessage(content=prompt)
+    ])
+
+    return {
+        'itinerary':response.content,
+        'messages':[response],
+        'llm_calls':state.get('llms_calls',0) + 1
+    }
