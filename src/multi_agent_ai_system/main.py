@@ -46,16 +46,16 @@ def flight_agent(state: TravelState):
     }
 
 
-def hotel_agent(state:TravelState):
+def hotel_agent(state: TravelState):
     query = f"Best hotels for {state['user_query']}"
     hotel_results = tavily_search(query)
 
     return {
-        'hotel_results':hotel_results,
-        'messages':[
+        'hotel_results': hotel_results,
+        'messages': [
             AIMessage(content='Hotel information fetched.')
         ],
-        'llm_calls':state.get('llm_calls',0) + 1
+        'llm_calls': state.get('llm_calls', 0) + 1
     }
 
 
@@ -78,13 +78,14 @@ def itinerary_agent(state: TravelState):
     ])
 
     return {
-        'itinerary':response.content,
-        'messages':[response],
-        'llm_calls':state.get('llms_calls',0) + 1
+        'itinerary': response.content,
+        'messages': [response],
+        'llm_calls': state.get('llms_calls', 0) + 1
     }
 
-def final_agent(state:TravelState):
-    final_prompt=f'''
+
+def final_agent(state: TravelState):
+    final_prompt = f'''
     Generate final travel response.
     Flights:
     {state['flight_results']}
@@ -102,30 +103,33 @@ def final_agent(state:TravelState):
     ])
 
     return {
-        'messages':[response],
-        'llm_calls':state.get('llm_calls',0) + 1
+        'messages': [response],
+        'llm_calls': state.get('llm_calls', 0) + 1
     }
 
 
 # Create the state graph
 
 graph = StateGraph(TravelState)
-graph.add_node('flight_agent',flight_agent)
-graph.add_node('hotel_agent',hotel_agent)
-graph.add_node('itinerary_agent',itinerary_agent)
-graph.add_node('final_agent',final_agent)
+graph.add_node('flight_agent', flight_agent)
+graph.add_node('hotel_agent', hotel_agent)
+graph.add_node('itinerary_agent', itinerary_agent)
+graph.add_node('final_agent', final_agent)
 
 
 # connection establishement:
 
-graph.add_edge(START,'flight_agent')
-graph.add_edge('flight_agent','hotel_agent')
-graph.add_edge('hotel_agent','itinerary_agent')
-graph.add_edge('itinerary_agent','final_agent')
-graph.add_edge('final_agent',END)
+graph.add_edge(START, 'flight_agent')
+graph.add_edge('flight_agent', 'hotel_agent')
+graph.add_edge('hotel_agent', 'itinerary_agent')
+graph.add_edge('itinerary_agent', 'final_agent')
+graph.add_edge('final_agent', END)
 
 # memory: postgress db
 
 _conn = psycopg.connect(DATABASE_URL)
 checkpointer = PostgresSaver(_conn)
 checkpointer.setup()
+
+
+app = graph.compile(checkpointer=checkpointer)
