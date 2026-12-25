@@ -8,6 +8,15 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.messages import AnyMessage,HumanMessage,AIMessage,SystemMessage
 
 from langchain_groq import ChatGroq
+from tools.flight_tool import search_flights
+from tools.tavily_tool import tavily_search
 from dotenv import load_dotenv
 load_dotenv()
+
+
+llm = ChatGroq(
+    model='gpt-oss-120b'
+)
+
+DATABASE_URL = os.getenv('DATABASE_URL')
 
