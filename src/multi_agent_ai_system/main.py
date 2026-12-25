@@ -133,3 +133,25 @@ checkpointer.setup()
 
 
 app = graph.compile(checkpointer=checkpointer)
+
+
+if __name__ == '__main__':
+    config = {
+        'configurable':{
+            'thread_id':'user_milan'
+        }
+    }
+
+    user_input  = input("Enter your travel request... ")
+
+    result = app.invoke(
+        {
+            'messages':[HumanMessage(content=user_input)],
+            'user_query':user_input,
+            'flight_results':'',
+            'hotel_results':'',
+            'itinenary':'',
+            'llm_calls':0
+        },
+        config=config
+    )
