@@ -123,3 +123,9 @@ graph.add_edge('flight_agent','hotel_agent')
 graph.add_edge('hotel_agent','itinerary_agent')
 graph.add_edge('itinerary_agent','final_agent')
 graph.add_edge('final_agent',END)
+
+# memory: postgress db
+
+_conn = psycopg.connect(DATABASE_URL)
+checkpointer = PostgresSaver(_conn)
+checkpointer.setup()
