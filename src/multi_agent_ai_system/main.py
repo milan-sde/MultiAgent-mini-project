@@ -8,14 +8,14 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.messages import AnyMessage, HumanMessage, AIMessage, SystemMessage
 
 from langchain_groq import ChatGroq
-from tools.flight_tool import search_flights
-from tools.tavily_tool import tavily_search
+from .tools.flight_tool import search_flights
+from .tools.tavily_tool import tavily_search
 from dotenv import load_dotenv
 load_dotenv()
 
 
 llm = ChatGroq(
-    model='gpt-oss-120b'
+    model='openai/gpt-oss-120b'
 )
 
 DATABASE_URL = os.getenv('DATABASE_URL')
@@ -127,7 +127,7 @@ graph.add_edge('final_agent', END)
 
 # memory: postgress db
 
-_conn = psycopg.connect(DATABASE_URL)
+_conn = psycopg.connect(DATABASE_URL, autocommit=True)
 checkpointer = PostgresSaver(_conn)
 checkpointer.setup()
 
@@ -155,3 +155,8 @@ if __name__ == '__main__':
         },
         config=config
     )
+
+    print('\n FINAL RESPONSE \n')
+
+    for msg in result['messages']:
+        print(msg.content)
