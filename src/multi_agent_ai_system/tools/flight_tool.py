@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 API_KEY = os.getenv('AVIATIONSTACK_API_KEY')
 
-def search_flight(query):
+def search_flights(query):
     url = 'http://api.aviationstack.com/v1/flights'
 
     params = {
