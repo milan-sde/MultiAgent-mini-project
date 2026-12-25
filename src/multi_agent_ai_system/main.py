@@ -2,10 +2,10 @@ import os
 import operator
 import psycopg
 
-from typing import TypedDict,Annotated
-from langgraph.graph import StateGraph,START,END
+from typing import TypedDict, Annotated
+from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.postgres import PostgresSaver
-from langchain_core.messages import AnyMessage,HumanMessage,AIMessage,SystemMessage
+from langchain_core.messages import AnyMessage, HumanMessage, AIMessage, SystemMessage
 
 from langchain_groq import ChatGroq
 from tools.flight_tool import search_flights
@@ -22,10 +22,25 @@ DATABASE_URL = os.getenv('DATABASE_URL')
 
 # shared state
 
+
 class TravelState(TypedDict):
-    messages: Annotated[list[AnyMessage],operator.add]
+    messages: Annotated[list[AnyMessage], operator.add]
     user_query: str
     flight_results: str
     hotel_results: str
     itinenary: str
     llm_calls: str
+
+
+# node
+
+def flight_agent(state: TravelState):
+    query = state['user_query']
+    flight_data = search_flights(query)
+    return {
+        'flight_results': flight_data,
+        'messages': [
+            AIMessage(content=f'Flight results fetched.')
+        ],
+        'llm_calls': state.get('llm_calls', 0) + 1
+    }
