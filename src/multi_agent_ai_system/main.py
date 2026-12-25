@@ -82,3 +82,26 @@ def itinerary_agent(state: TravelState):
         'messages':[response],
         'llm_calls':state.get('llms_calls',0) + 1
     }
+
+def final_agent(state:TravelState):
+    final_prompt=f'''
+    Generate final travel response.
+    Flights:
+    {state['flight_results']}
+
+    Hotels:
+    {state['hotel_results']}
+
+    Itinerary:
+    {state['itinenary']}
+
+    '''
+
+    response = llm.invoke([
+        HumanMessage(content=final_prompt)
+    ])
+
+    return {
+        'messages':[response],
+        'llm_calls':state.get('llm_calls',0) + 1
+    }
