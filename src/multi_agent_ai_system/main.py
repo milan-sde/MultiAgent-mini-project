@@ -9,8 +9,15 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.messages import AnyMessage, HumanMessage, AIMessage, SystemMessage
 
 from langchain_groq import ChatGroq
-from tools.flight_tool import search_flights
-from mcp_client import tavily_mcp_search
+# from tools.flight_tool import search_flights
+# from mcp_client import tavily_mcp_search
+from mcp_client import (
+    tavily_mcp_search,
+    aviation_mcp_call,
+    get_airports,
+    get_airlines
+)
+
 from dotenv import load_dotenv
 import asyncio
 
@@ -22,6 +29,7 @@ llm = ChatGroq(
 )
 
 DATABASE_URL = os.getenv('DATABASE_URL')
+
 
 # shared state
 
@@ -36,14 +44,66 @@ class TravelState(TypedDict):
 
 
 # nodes
+FLIGT_AGENT_PROMPT = '''
+You are a travel flight expert.
+
+User query:
+{query}
+
+Airport Information:
+{airport_data}
+
+Airline Information:
+{airport_data}
+
+Generate:
+1. Likely departure airport
+2. Likely arrival airport
+3. Airlines serving this route
+4. Typical flight duration
+5. Estimated airfare range
+6. Peak season pricing warning
+7. Booking price
+
+return concise travel guidance.
+'''
+
 
 def flight_agent(state: TravelState):
     query = state['user_query']
-    flight_data = search_flights(query)
+
+    try:
+        airports = asyncio.run(
+            aviation_mcp_call('list_airports')
+        )
+        airlines = asyncio.run(
+            aviation_mcp_call('list_airlines')
+        )
+
+        prompt = FLIGT_AGENT_PROMPT.format(
+            query=query,
+            airport_data=str(airports)[:3000],
+            airline_data=str(airlines)[:3000]
+        )
+
+        response = llm.invoke([
+            SystemMessage(
+                content='You are an expert travel flight planner.'
+            ),
+            HumanMessage(content=prompt)
+        ])
+
+        flight_data = response.content
+
+    except Exception as e:
+        flight_data = f'Flight information unavailable: {str(e)}'
+
     return {
         'flight_results': flight_data,
         'messages': [
-            AIMessage(content=f'Flight results fetched.')
+            AIMessage(
+                content='Flight recommendation generated.'
+            )
         ],
         'llm_calls': state.get('llm_calls', 0) + 1
     }
@@ -55,7 +115,6 @@ def hotel_agent(state: TravelState):
     hotel_results = asyncio.run(
         tavily_mcp_search(query)
     )
-    
 
     return {
         'hotel_results': hotel_results,
@@ -150,21 +209,21 @@ if __name__ == '__main__':
     # }
 
     config = {
-        'configurable':{
-            'thread_id':str(uuid.uuid4())  
+        'configurable': {
+            'thread_id': str(uuid.uuid4())
         }
     }
 
-    user_input  = input("Enter your travel request... ")
+    user_input = input("Enter your travel request... ")
 
     result = app.invoke(
         {
-            'messages':[HumanMessage(content=user_input)],
-            'user_query':user_input,
-            'flight_results':'',
-            'hotel_results':'',
-            'itinenary':'',
-            'llm_calls':0
+            'messages': [HumanMessage(content=user_input)],
+            'user_query': user_input,
+            'flight_results': '',
+            'hotel_results': '',
+            'itinenary': '',
+            'llm_calls': 0
         },
         config=config
     )
@@ -172,4 +231,4 @@ if __name__ == '__main__':
     print('\n FINAL RESPONSE \n')
 
     for msg in result['messages']:
-        print(msg.content)  
+        print(msg.content)
