@@ -20,3 +20,12 @@ client = MultiServerMCPClient(
 )
 
 
+async def main():
+    tools = await client.get_tools()
+    print('\nAvailable MCP tools:\n')
+
+    for tool in tools:
+        print(tool.name)
+
+if __name__ == '__main__':
+    asyncio.run(main())
