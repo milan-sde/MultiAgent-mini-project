@@ -1,6 +1,7 @@
 import os
 import operator
 import psycopg
+import uuid
 
 from typing import TypedDict, Annotated
 from langgraph.graph import StateGraph, START, END
@@ -142,9 +143,15 @@ app = graph.compile(checkpointer=checkpointer)
 
 
 if __name__ == '__main__':
+    # config = {
+    #     'configurable':{
+    #         'thread_id':'user_milan'
+    #     }
+    # }
+
     config = {
         'configurable':{
-            'thread_id':'user_milan'
+            'thread_id':str(uuid.uuid4())  
         }
     }
 
@@ -165,4 +172,4 @@ if __name__ == '__main__':
     print('\n FINAL RESPONSE \n')
 
     for msg in result['messages']:
-        print(msg.content)
+        print(msg.content)  
