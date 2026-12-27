@@ -8,9 +8,11 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_core.messages import AnyMessage, HumanMessage, AIMessage, SystemMessage
 
 from langchain_groq import ChatGroq
-from .tools.flight_tool import search_flights
-from .tools.tavily_tool import tavily_search
+from tools.flight_tool import search_flights
+from mcp_client import tavily_mcp_search
 from dotenv import load_dotenv
+import asyncio
+
 load_dotenv()
 
 
@@ -48,7 +50,11 @@ def flight_agent(state: TravelState):
 
 def hotel_agent(state: TravelState):
     query = f"Best hotels for {state['user_query']}"
-    hotel_results = tavily_search(query)
+    # hotel_results = tavily_search(query)
+    hotel_results = asyncio.run(
+        tavily_mcp_search(query)
+    )
+    
 
     return {
         'hotel_results': hotel_results,
