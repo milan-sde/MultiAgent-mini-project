@@ -1,8 +1,10 @@
 import os
 import asyncio
 
+
 from dotenv import load_dotenv
 from langchain_mcp_adapters.client import MultiServerMCPClient
+from langchain_groq import ChatGroq
 
 load_dotenv()
 
@@ -158,6 +160,27 @@ async def forecast_mcp_search(city: str):
             'city': city
         }
     )
+
+
+# City Extractor:
+llm = ChatGroq(model='openai/gpt-oss-20b')
+
+def extract_destination(query: str):
+    prompt = f'''
+    Extract only the destination city or country.
+    
+    Query:
+    {query}
+
+    Return only destination name.
+    '''
+    response = llm.invoke(prompt)
+    return response.content.strip()
+
+
+
+
+
 
 
 # tool discovery code:
