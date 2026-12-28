@@ -28,7 +28,8 @@ load_dotenv()
 
 
 llm = ChatGroq(
-    model='openai/gpt-oss-120b'
+    model='openai/gpt-oss-120b',
+    temperature=0.5,
 )
 
 DATABASE_URL = os.getenv('DATABASE_URL')
@@ -48,29 +49,18 @@ class TravelState(TypedDict):
 
 
 # nodes
-FLIGT_AGENT_PROMPT = '''
-You are a travel flight expert.
 
-User query:
-{query}
+FLIGHT_AGENT_PROMPT = """You are a flight expert. Given the user query and airport/airline data, provide flight guidance covering:
+1. Likely departure & arrival airports
+2. Airlines serving this route & typical duration
+3. Estimated airfare range & peak-season warning
+4. Quick booking tips
 
-Airport Information:
-{airport_data}
+Use bullet points. Be specific and practical.
 
-Airline Information:
-{airport_data}
-
-Generate:
-1. Likely departure airport
-2. Likely arrival airport
-3. Airlines serving this route
-4. Typical flight duration
-5. Estimated airfare range
-6. Peak season pricing warning
-7. Booking price
-
-return concise travel guidance.
-'''
+User query: {query}
+Airport data: {airport_data}
+Airline data: {airline_data}"""
 
 
 def flight_agent(state: TravelState):
@@ -84,17 +74,15 @@ def flight_agent(state: TravelState):
             aviation_mcp_call('list_airlines')
         )
 
-        prompt = FLIGT_AGENT_PROMPT.format(
+        prompt = FLIGHT_AGENT_PROMPT.format(
             query=query,
-            airport_data=str(airports)[:3000],
-            airline_data=str(airlines)[:3000]
+            airport_data=str(airports)[:1500],
+            airline_data=str(airlines)[:1500]
         )
 
         response = llm.invoke([
-            SystemMessage(
-                content='You are an expert travel flight planner.'
-            ),
-            HumanMessage(content=prompt)
+            SystemMessage(content=prompt),
+            HumanMessage(content='Provide the flight guidance now.')
         ])
 
         flight_data = response.content
@@ -149,30 +137,35 @@ def weather_agent(state: TravelState):
 
 
 def itinerary_agent(state: TravelState):
-    prompt = f'''
-    Create a travel itinerary.
-    User query:
-    {state['user_query']}
-    
-    Flight Results:
-    {state['flight_results']}
+    prompt = """You are an expert travel planner. Create a day-by-day travel itinerary using the data below.
 
-    Hotel Results:
-    {state['hotel_results']}
+User query: {query}
 
-    Weather Information:
-    {state['weather_results']}
-    '''
+Flights: {flight_results}
+Hotels: {hotel_results}
+Weather: {weather_results}
+
+Output format:
+Day 1: [activities, dining, notes]
+Day 2: [activities, dining, notes]
+...
+
+Be specific, practical, and include practical timing where helpful.""".format(
+        query=state['user_query'],
+        flight_results=state['flight_results'],
+        hotel_results=state['hotel_results'],
+        weather_results=state['weather_results'],
+    )
 
     response = llm.invoke([
-        SystemMessage(content='You are a expert travel planner.'),
+        SystemMessage(content='You are an expert travel planner. Create detailed, practical itineraries.'),
         HumanMessage(content=prompt)
     ])
 
     return {
         'itinerary': response.content,
         'messages': [response],
-        'llm_calls': state.get('llms_calls', 0) + 1
+        'llm_calls': state.get('llm_calls', 0) + 1
     }
 
 
@@ -192,8 +185,8 @@ graph.add_node('itinerary_agent', itinerary_agent)
 
 graph.add_edge(START, 'flight_agent')
 graph.add_edge('flight_agent', 'hotel_agent')
-graph.add_edge('hotel_agent', 'itinerary_agent')
-graph.add_edge('weather_agent','weather_agent')
+graph.add_edge('hotel_agent', 'weather_agent')
+graph.add_edge('weather_agent', 'itinerary_agent')
 graph.add_edge('itinerary_agent', END)
 
 # memory: postgress db
@@ -228,6 +221,7 @@ if __name__ == '__main__':
             'flight_results': '',
             'hotel_results': '',
             'weather_results':'',
+            'itinenary':'',
             'llm_calls': 0
         },
         config=config
