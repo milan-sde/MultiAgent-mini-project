@@ -8,6 +8,7 @@ load_dotenv()
 
 TAVILY_API_KEY = os.getenv('TAVILY_API_KEY')
 AVIATIONSTACK_API_KEY = os.getenv('AVIATIONSTACK_API_KEY')
+OPENWEATHER_API_KEY = os.getenv('OPENWEATHER_API_KEY')
 # mcp client:
 
 client = MultiServerMCPClient(
@@ -16,7 +17,7 @@ client = MultiServerMCPClient(
             'transport': 'streamable_http',
             'url': f'https://mcp.tavily.com/mcp/?tavilyApiKey={TAVILY_API_KEY}'
         },
-  
+
         'aviationstack': {
             'transport': 'stdio',
             'command': r'D:\Multi-Agent AI System\src\multi_agent_ai_system\aviationstack-mcp\.venv\Scripts\python.exe',
@@ -25,6 +26,14 @@ client = MultiServerMCPClient(
             ],
             'env': {
                 'AVIATIONSTACK_API_KEY': AVIATIONSTACK_API_KEY
+            }
+        },
+        'weather': {
+            'transport': 'stdio',
+            'command': r'D:\Multi-Agent AI System\.venv\Scripts\python.exe',
+            'args': [r'D:\Multi-Agent AI System\src\multi_agent_ai_system\custom_weather_mcp_server.py'],
+            'env': {
+                'OPENWEATHER_API_KEY': OPENWEATHER_API_KEY
             }
         }
     }
@@ -35,6 +44,7 @@ client = MultiServerMCPClient(
 search_tool = None
 aviation_tools = {}
 
+
 async def initialize_mcp():
 
     global search_tool
@@ -44,7 +54,7 @@ async def initialize_mcp():
         return
 
     tools = await client.get_tools()
-    
+
     print('\nAvailable MCP tools:\n')
 
     for tool in tools:
@@ -58,6 +68,8 @@ async def initialize_mcp():
     }
 
 # tavily search function
+
+
 async def tavily_mcp_search(query: str):
     await initialize_mcp()
     result = await search_tool.ainvoke(
@@ -68,7 +80,9 @@ async def tavily_mcp_search(query: str):
     return result
 
 # aviation search function:
-async def aviation_mcp_call(tool_name:str,tool_args:dict=None):
+
+
+async def aviation_mcp_call(tool_name: str, tool_args: dict = None):
     tools = await client.get_tools()
 
     tool = next(t for t in tools if t.name == tool_name)
@@ -78,6 +92,8 @@ async def aviation_mcp_call(tool_name:str,tool_args:dict=None):
     return result
 
 # specific function for get_airports():
+
+
 async def get_airports():
 
     await initialize_mcp()
@@ -92,6 +108,8 @@ async def get_airports():
     return result
 
 # specific function for get_airlines():
+
+
 async def get_airlines():
 
     await initialize_mcp()
@@ -106,7 +124,40 @@ async def get_airlines():
     return result
 
 
+weather_tool = None
+forecast_tool = None
 
+
+async def initialize_weather_tools():
+    global weather_tool, forecast_tool
+
+    if weather_tool is not None:
+        return
+
+    tools = await client.get_tools()
+
+    weather_tool = next(t for t in tools if t.name == 'get_current_weather')
+    forecast_tool = next(t for t in tools if t.name == 'get_forecast')
+
+
+async def weather_mcp_search(city: str):
+    await initialize_weather_tools()
+
+    return await weather_tool.ainvoke(
+        {
+            'city': city
+        }
+    )
+
+
+async def forecast_mcp_search(city: str):
+    await initialize_weather_tools()
+
+    return await forecast_tool.ainvoke(
+        {
+            'city': city
+        }
+    )
 
 
 # tool discovery code:
