@@ -1,4 +1,6 @@
 import os
+import ast
+import json
 import operator
 import psycopg
 import uuid
@@ -43,7 +45,7 @@ class TravelState(TypedDict):
     user_query: str
     flight_results: str
     hotel_results: str
-    itinenary: str
+    itinerary: str
     llm_calls: str
     weather_results: str
 
@@ -117,22 +119,49 @@ def hotel_agent(state: TravelState):
     }
 
 
+def _normalize_tool_result(value):
+    """Convert MCP tool output (JSON string / python repr / content blocks) into python objects."""
+    if isinstance(value, list) and value and all(isinstance(v, dict) and "text" in v for v in value):
+        value = "\n".join(str(v["text"]) for v in value)
+    if isinstance(value, str):
+        s = value.strip()
+        try:
+            return json.loads(s)
+        except Exception:
+            pass
+        try:
+            return ast.literal_eval(s)
+        except Exception:
+            pass
+    return value
+
+
 # weather agent;
 def weather_agent(state: TravelState):
     city = extract_destination(state['user_query'])
 
-    weather_data = asyncio.run(weather_mcp_search(city))
-    forecast_data = asyncio.run(forecast_mcp_search(city))
+    try:
+        weather_data = asyncio.run(weather_mcp_search(city))
+    except Exception as e:
+        weather_data = {'error': str(e)}
+
+    try:
+        forecast_data = asyncio.run(forecast_mcp_search(city))
+    except Exception as e:
+        forecast_data = {'error': str(e)}
+
+    weather_payload = {
+        'city': city,
+        'current': _normalize_tool_result(weather_data),
+        'forecast': _normalize_tool_result(forecast_data),
+    }
 
     return {
-        'weather_results': f'''
-        Current Weather: {weather_data}
-
-        Forecast: {forecast_data}
-        ''',
+        'weather_results': json.dumps(weather_payload, default=str),
         'messages': [
             AIMessage(content='Weather information fetched.')
-        ]
+        ],
+        'llm_calls': state.get('llm_calls', 0) + 1
     }
 
 
@@ -221,7 +250,7 @@ if __name__ == '__main__':
             'flight_results': '',
             'hotel_results': '',
             'weather_results':'',
-            'itinenary':'',
+            'itinerary':'',
             'llm_calls': 0
         },
         config=config
