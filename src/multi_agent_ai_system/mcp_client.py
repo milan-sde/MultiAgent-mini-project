@@ -1,5 +1,7 @@
 import os
 import asyncio
+import sys
+from pathlib import Path
 
 
 from dotenv import load_dotenv
@@ -11,6 +13,24 @@ load_dotenv()
 TAVILY_API_KEY = os.getenv('TAVILY_API_KEY')
 AVIATIONSTACK_API_KEY = os.getenv('AVIATIONSTACK_API_KEY')
 OPENWEATHER_API_KEY = os.getenv('OPENWEATHER_API_KEY')
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+AVIATIONSTACK_ROOT = PROJECT_ROOT / 'src' / 'multi_agent_ai_system' / 'aviationstack-mcp'
+
+
+def _venv_python(project_root: Path) -> str:
+    candidates = (
+        project_root / '.venv' / 'Scripts' / 'python.exe',
+        project_root / '.venv' / 'bin' / 'python',
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+    return sys.executable
+
+
+ROOT_PYTHON = _venv_python(PROJECT_ROOT)
+AVIATIONSTACK_PYTHON = _venv_python(AVIATIONSTACK_ROOT)
 # mcp client:
 
 client = MultiServerMCPClient(
@@ -22,7 +42,7 @@ client = MultiServerMCPClient(
 
         'aviationstack': {
             'transport': 'stdio',
-            'command': r'D:\Multi-Agent AI System\src\multi_agent_ai_system\aviationstack-mcp\.venv\Scripts\python.exe',
+            'command': AVIATIONSTACK_PYTHON,
             'args': [
                 '-m', 'aviationstack_mcp'
             ],
@@ -32,8 +52,8 @@ client = MultiServerMCPClient(
         },
         'weather': {
             'transport': 'stdio',
-            'command': r'D:\Multi-Agent AI System\.venv\Scripts\python.exe',
-            'args': [r'D:\Multi-Agent AI System\src\multi_agent_ai_system\custom_weather_mcp_server.py'],
+            'command': ROOT_PYTHON,
+            'args': [str(PROJECT_ROOT / 'src' / 'multi_agent_ai_system' / 'custom_weather_mcp_server.py')],
             'env': {
                 'OPENWEATHER_API_KEY': OPENWEATHER_API_KEY
             }
